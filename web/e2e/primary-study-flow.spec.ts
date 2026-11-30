@@ -71,4 +71,26 @@ test.describe('Kabisado Primary Study Flow (End-to-End)', () => {
     await expect(primaryButton).toBeVisible();
     await expect(primaryButton).toHaveAttribute('aria-busy', 'false');
   });
+
+  test('toggles right studio panel between Flashcards and Quizzes empty state and prefills quiz generation prompt', async ({
+    page,
+  }) => {
+    await page.goto('/chat');
+
+    // Flashcards tab active by default; only Flashcards panel visible
+    const flashcardsTab = page.getByRole('tab', { name: /flashcards/i });
+    const quizzesTab = page.getByRole('tab', { name: /quizzes/i });
+    await expect(flashcardsTab).toHaveAttribute('aria-selected', 'true');
+    await expect(quizzesTab).toHaveAttribute('aria-selected', 'false');
+
+    // Switch to Quizzes tab (no default sample quiz)
+    await quizzesTab.click();
+    await expect(quizzesTab).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByText('Quizzes Appear Here')).toBeVisible();
+
+    // Clicking Generate Quiz in Chat prefills the left chat input cleanly
+    await page.getByRole('button', { name: /generate quiz in chat/i }).click();
+    const textarea = page.getByRole('textbox', { name: /chat message input/i });
+    await expect(textarea).toHaveValue(/practice quiz/i);
+  });
 });

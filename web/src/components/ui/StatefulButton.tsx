@@ -41,7 +41,7 @@ export interface StatefulButtonProps {
 
 export function StatefulButton({
   idleText,
-  loadingText = 'Processing...',
+  loadingText = 'Processing…',
   successText = 'Complete!',
   errorText = 'Failed — Click to retry',
   icon: Icon = Sparkles,
@@ -184,13 +184,14 @@ export function StatefulButton({
 
   return (
     <motion.button
+      type="button"
       id={buttonId}
       layout
       onClick={handleClick}
       disabled={disabled || currentState === 'loading'}
       aria-busy={currentState === 'loading'}
       aria-live="polite"
-      aria-label={ariaLabel || idleText}
+      aria-label={ariaLabel}
       // Tactile physical feedback on hover and press
       whileHover={
         disabled || currentState === 'loading'
@@ -236,7 +237,7 @@ export function StatefulButton({
             exit="exit"
             className="inline-flex items-center gap-2 whitespace-nowrap"
           >
-            {Icon && <Icon className="w-4 h-4 flex-shrink-0" />}
+            {Icon && <Icon className="w-4 h-4 flex-shrink-0" aria-hidden="true" />}
             <span>{idleText}</span>
           </motion.span>
         )}
@@ -252,6 +253,7 @@ export function StatefulButton({
           >
             <Loader2
               className="w-4 h-4 flex-shrink-0 animate-spin"
+              aria-hidden="true"
               style={{
                 animationDuration: `${0.85 * durationScale}s`,
               }}
@@ -269,7 +271,8 @@ export function StatefulButton({
             exit="exit"
             className="inline-flex items-center gap-2 whitespace-nowrap"
           >
-            <motion.div
+            <motion.span
+              className="inline-flex items-center"
               initial={shouldReduceMotion ? {} : { scale: 0.4, rotate: -30 }}
               animate={shouldReduceMotion ? {} : { scale: 1, rotate: 0 }}
               transition={{
@@ -279,8 +282,8 @@ export function StatefulButton({
                 delay: 0.05 * durationScale,
               }}
             >
-              <SuccessIcon className="w-4 h-4 flex-shrink-0" />
-            </motion.div>
+              <SuccessIcon className="w-4 h-4 flex-shrink-0" aria-hidden="true" />
+            </motion.span>
             <span>{successText}</span>
           </motion.span>
         )}
@@ -294,7 +297,7 @@ export function StatefulButton({
             exit="exit"
             className="inline-flex items-center gap-2 whitespace-nowrap"
           >
-            <ErrorIcon className="w-4 h-4 flex-shrink-0" />
+            <ErrorIcon className="w-4 h-4 flex-shrink-0" aria-hidden="true" />
             <span>{errorText}</span>
           </motion.span>
         )}

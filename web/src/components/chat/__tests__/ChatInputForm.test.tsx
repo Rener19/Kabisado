@@ -58,7 +58,7 @@ describe('ChatInputForm Component (Validated Form)', () => {
     });
     const onSubmit = vi.fn();
 
-    const { rerender } = render(
+    render(
       <ChatInputForm
         input={currentInput}
         setInput={setInput}

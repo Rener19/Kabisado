@@ -32,6 +32,7 @@ export interface StudyConceptCard {
   practiceQuestion: string;
   answer: string;
   difficulty: 'easy' | 'medium' | 'hard';
+  pageReference?: number;
 }
 
 export interface StudyDeckResult {
@@ -45,8 +46,40 @@ export interface StudyDeckResult {
   createdAt: string;
 }
 
+export interface QuizQuestion {
+  id: string;
+  type: 'multiple-choice' | 'fill-in-the-blank';
+  question: string;
+  options?: string[];
+  correctAnswer: string;
+  explanation: string;
+  topic: string;
+  pageReference?: number;
+  difficulty: 'easy' | 'medium' | 'hard';
+}
+
+export interface QuizResult {
+  quizId: string;
+  subject: string;
+  quizTitle: string;
+  totalQuestions: number;
+  questions: QuizQuestion[];
+  createdAt: string;
+}
+
+export interface RealStudyMetrics {
+  totalDecks: number;
+  totalCardsReviewed: number;
+  averageCardMastery: number | null;
+  totalQuizzesTaken: number;
+  averageQuizScore: number | null;
+  recentWeakTopics: string[];
+}
+
 const evaluateStudyReadinessSchema = z.object({
-  topic: z.string().describe('The primary academic topic or course subject (e.g. Organic Chemistry, Calculus II, Cell Biology)'),
+  topic: z
+    .string()
+    .describe('The primary academic topic or course subject (e.g. Organic Chemistry, Calculus II, Cell Biology)'),
   subtopics: z
     .array(z.string())
     .min(1)
@@ -60,16 +93,14 @@ const evaluateStudyReadinessSchema = z.object({
     .number()
     .optional()
     .describe('Estimated total hours the user has studied so far'),
-  simulateError: z
-    .boolean()
-    .optional()
-    .describe('Flag to simulate an intentional evaluation failure for demonstrating error states'),
 });
 
 type EvaluateStudyReadinessInput = z.infer<typeof evaluateStudyReadinessSchema>;
 
 const generateStudyDeckSchema = z.object({
-  subject: z.string().describe('The academic domain or course name (e.g. Biochemistry, Data Structures, European History)'),
+  subject: z
+    .string()
+    .describe('The academic domain or course name (e.g. Biochemistry, Data Structures, European History)'),
   deckTitle: z.string().describe('A concise descriptive title for this flashcard study deck'),
   conceptCards: z
     .array(
@@ -92,170 +123,296 @@ const generateStudyDeckSchema = z.object({
           .optional()
           .default('medium')
           .describe('Relative concept difficulty level: easy, medium, or hard'),
+        pageReference: z
+          .number()
+          .int()
+          .positive()
+          .optional()
+          .describe('Optional PDF page number where this concept appears'),
       })
     )
     .min(1)
-    .max(15)
-    .describe('Array of 1 to 15 high-yield study concept cards'),
+    .max(60)
+    .describe('Array of 1 to 60 high-yield study concept cards'),
 });
 
 type GenerateStudyDeckInput = z.infer<typeof generateStudyDeckSchema>;
 
+const generateQuizSchema = z.object({
+  subject: z.string().describe('The academic subject or course name'),
+  quizTitle: z.string().describe('Concise descriptive title for this assessment'),
+  questions: z
+    .array(
+      z.object({
+        type: z
+          .enum(['multiple-choice', 'fill-in-the-blank'])
+          .describe('Question format: multiple-choice (including True/False with ["True","False"]) or fill-in-the-blank'),
+        question: z.string().describe('Clear question prompt (use ___ for blanks in fill-in-the-blank)'),
+        options: z
+          .array(z.string())
+          .optional()
+          .describe('Choices for multiple-choice or True/False questions; omit for fill-in-the-blank'),
+        correctAnswer: z.string().describe('Exact expected answer text (matching one of options if multiple-choice)'),
+        explanation: z.string().describe('Brief explanation of why the answer is correct'),
+        topic: z.string().describe('Subtopic tested by this question'),
+        pageReference: z
+          .number()
+          .int()
+          .positive()
+          .optional()
+          .describe('Optional PDF page number supporting this question'),
+        difficulty: z
+          .union([z.enum(['easy', 'medium', 'hard']), z.string()])
+          .optional()
+          .default('medium'),
+      })
+    )
+    .min(1)
+    .max(100)
+    .describe('1 to 100 mixed multiple-choice, true/false, and fill-in-the-blank questions'),
+});
+
+type GenerateQuizInput = z.infer<typeof generateQuizSchema>;
+
 /**
- * Server-Side Tools for Kabisado Copilot
+ * Factory creating server-side tools for Kabisado Copilot, optionally anchored to real user study telemetry.
  */
-export const studyTools = {
-  evaluateStudyReadiness: tool({
-    description:
-      'Evaluates the user knowledge and exam readiness for an academic topic across specific subtopics. Returns calculated mastery scores, visual chart metrics, and prioritized recommendations.',
-    inputSchema: evaluateStudyReadinessSchema,
-    execute: async ({
-      topic,
-      subtopics,
-      targetExam = 'General Assessment',
-      estimatedHoursStudied = 8,
-      simulateError = false,
-    }: EvaluateStudyReadinessInput): Promise<StudyReadinessResult> => {
-      // Simulate designed error state if requested or if topic is "FORCE_ERROR"
-      if (simulateError || (topic && topic.trim().toUpperCase() === 'FORCE_ERROR')) {
-        throw new Error(
-          `Unable to compute readiness metrics for "${topic}": Knowledge graph node index is temporarily unavailable. Please retry with a valid academic subject.`
-        );
-      }
-
-      // Small computation latency simulation for smooth lifecycle state machine demonstration
-      await new Promise((resolve) => setTimeout(resolve, 600));
-
-      const safeHours = estimatedHoursStudied ?? 8;
-      const safeTopic = topic || 'Academic Topic';
-      const safeSubtopics = Array.isArray(subtopics) && subtopics.length > 0 ? subtopics : ['Fundamentals', 'Applications'];
-
-      // TODO [PRODUCTION SHIP]: Replace this simulated heuristic calculation with live dynamic queries
-      // from Supabase tracking the user's actual quiz attempts, active recall accuracy, and SM-2 spaced repetition logs.
-      const baseScore = Math.min(
-        95,
-        Math.max(45, Math.round(55 + (safeHours * 3.2) % 38 + (safeTopic.length * 2) % 15))
-      );
-
-      const breakdown: SubtopicMastery[] = safeSubtopics.map((name: string, idx: number) => {
-        const offset = ((idx * 17 + safeTopic.length * 7) % 35) - 15;
-        const mastery = Math.min(98, Math.max(35, baseScore + offset));
-        const targetMastery = 85;
-        
-        let priority: 'High' | 'Medium' | 'Low' = 'Low';
-        let status: 'Mastered' | 'Review Needed' | 'Priority Focus' = 'Mastered';
-
-        if (mastery < 60) {
-          priority = 'High';
-          status = 'Priority Focus';
-        } else if (mastery < 80) {
-          priority = 'Medium';
-          status = 'Review Needed';
+export function createStudyTools(userMetrics?: RealStudyMetrics) {
+  return {
+    evaluateStudyReadiness: tool({
+      description:
+        'Evaluates the user knowledge and exam readiness for an academic topic across specific subtopics. Returns calculated mastery scores, visual chart metrics, and prioritized recommendations.',
+      inputSchema: evaluateStudyReadinessSchema,
+      execute: async ({
+        topic,
+        subtopics,
+        targetExam = 'General Assessment',
+        estimatedHoursStudied = 8,
+      }: EvaluateStudyReadinessInput): Promise<StudyReadinessResult> => {
+        if (
+          process.env.NODE_ENV !== 'production' &&
+          topic &&
+          topic.trim().toUpperCase() === 'FORCE_ERROR'
+        ) {
+          throw new Error(
+            `Unable to compute readiness metrics for "${topic}": Knowledge graph node index is temporarily unavailable. Please retry with a valid academic subject.`
+          );
         }
 
-        const recommendedHours = Math.round((Math.max(0, targetMastery - mastery) / 10) * 1.5 * 10) / 10;
+        const safeHours = estimatedHoursStudied ?? 8;
+        const safeTopic = topic || 'Academic Topic';
+        const safeSubtopics =
+          Array.isArray(subtopics) && subtopics.length > 0 ? subtopics : ['Fundamentals', 'Applications'];
 
-        return {
-          name,
-          mastery,
-          targetMastery,
-          priority,
-          recommendedHours: recommendedHours > 0 ? recommendedHours : 0.5,
-          status,
-        };
-      });
+        const hasRealHistory =
+          Boolean(userMetrics) &&
+          ((userMetrics?.totalQuizzesTaken ?? 0) > 0 || (userMetrics?.totalCardsReviewed ?? 0) > 0);
 
-      // Compute weighted overall readiness score
-      const avgMastery = Math.round(
-        breakdown.reduce((sum, item) => sum + item.mastery, 0) / breakdown.length
-      );
+        // Anchor score to real user quiz scores and SM-2 card mastery when available
+        let baseScore: number;
+        if (hasRealHistory && userMetrics) {
+          const components: number[] = [];
+          if (userMetrics.averageQuizScore !== null) {
+            components.push(userMetrics.averageQuizScore);
+          }
+          if (userMetrics.averageCardMastery !== null) {
+            components.push(userMetrics.averageCardMastery);
+          }
+          const empirical =
+            components.length > 0
+              ? components.reduce((sum, v) => sum + v, 0) / components.length
+              : 65;
+          baseScore = Math.min(98, Math.max(30, Math.round(empirical)));
+        } else {
+          baseScore = Math.min(
+            90,
+            Math.max(45, Math.round(52 + ((safeHours * 3.2) % 32) + ((safeTopic.length * 2) % 12)))
+          );
+        }
 
-      let gradeTier: StudyReadinessResult['gradeTier'] = 'Needs Work';
-      let status: StudyReadinessResult['status'] = 'Critical Review';
+        const weakTopicsLower = new Set(
+          (userMetrics?.recentWeakTopics || []).map((t) => t.toLowerCase())
+        );
 
-      if (avgMastery >= 90) {
-        gradeTier = 'A+';
-        status = 'Exam Ready';
-      } else if (avgMastery >= 80) {
-        gradeTier = 'A';
-        status = 'Exam Ready';
-      } else if (avgMastery >= 70) {
-        gradeTier = 'B';
-        status = 'Proficient';
-      } else if (avgMastery >= 60) {
-        gradeTier = 'C';
-        status = 'Developing';
-      }
+        const breakdown: SubtopicMastery[] = safeSubtopics.map((name: string, idx: number) => {
+          const matchesWeakTopic = Array.from(weakTopicsLower).some(
+            (wt) => name.toLowerCase().includes(wt) || wt.includes(name.toLowerCase())
+          );
+          const deterministicOffset = ((idx * 13 + safeTopic.length * 5) % 24) - 10;
+          const penalty = matchesWeakTopic ? -18 : 0;
+          const mastery = Math.min(98, Math.max(30, baseScore + deterministicOffset + penalty));
+          const targetMastery = 85;
 
-      const highPriority = breakdown.filter((b) => b.priority === 'High').map((b) => b.name);
-      const mastered = breakdown.filter((b) => b.status === 'Mastered').map((b) => b.name);
+          let priority: 'High' | 'Medium' | 'Low' = 'Low';
+          let status: 'Mastered' | 'Review Needed' | 'Priority Focus' = 'Mastered';
 
-      return {
-        topic: safeTopic,
-        targetExam: targetExam || 'General Assessment',
-        readinessScore: avgMastery,
-        gradeTier,
-        status,
-        estimatedHoursStudied: safeHours,
-        subtopicBreakdown: breakdown,
-        strengths: mastered.length > 0 ? mastered : [breakdown[0].name],
-        weaknesses: highPriority.length > 0 ? highPriority : ['Final Practice Problems'],
-        actionPlan: [
+          if (mastery < 60) {
+            priority = 'High';
+            status = 'Priority Focus';
+          } else if (mastery < 80) {
+            priority = 'Medium';
+            status = 'Review Needed';
+          }
+
+          const recommendedHours =
+            Math.round((Math.max(0, targetMastery - mastery) / 10) * 1.5 * 10) / 10;
+
+          return {
+            name,
+            mastery,
+            targetMastery,
+            priority,
+            recommendedHours: recommendedHours > 0 ? recommendedHours : 0.5,
+            status,
+          };
+        });
+
+        const avgMastery = Math.round(
+          breakdown.reduce((sum, item) => sum + item.mastery, 0) / breakdown.length
+        );
+
+        let gradeTier: StudyReadinessResult['gradeTier'] = 'Needs Work';
+        let status: StudyReadinessResult['status'] = 'Critical Review';
+
+        if (avgMastery >= 90) {
+          gradeTier = 'A+';
+          status = 'Exam Ready';
+        } else if (avgMastery >= 80) {
+          gradeTier = 'A';
+          status = 'Exam Ready';
+        } else if (avgMastery >= 70) {
+          gradeTier = 'B';
+          status = 'Proficient';
+        } else if (avgMastery >= 60) {
+          gradeTier = 'C';
+          status = 'Developing';
+        }
+
+        const highPriority = breakdown.filter((b) => b.priority === 'High').map((b) => b.name);
+        const mastered = breakdown.filter((b) => b.status === 'Mastered').map((b) => b.name);
+        const combinedWeaknesses = Array.from(
+          new Set([...(userMetrics?.recentWeakTopics || []), ...highPriority])
+        );
+
+        const actionPlan = [
           `Dedicate ${breakdown.reduce((s, i) => s + i.recommendedHours, 0).toFixed(1)} hrs across identified focus areas.`,
-          `Run 1-2 active recall self-tests before ${targetExam || 'exam'}.`,
-          `Prioritize: ${breakdown[0].name} (${breakdown[0].mastery}% current mastery).`,
-        ],
-        evaluatedAt: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-      };
-    },
-  }),
-
-  generateStudyDeck: tool({
-    description:
-      'Generates an interactive study deck with 3D flippable flashcards, memory mnemonics, and self-test practice challenges for key academic concepts.',
-    inputSchema: generateStudyDeckSchema,
-    execute: async ({
-      subject,
-      deckTitle,
-      conceptCards,
-    }: GenerateStudyDeckInput): Promise<StudyDeckResult> => {
-      // Simulate server packaging delay
-      await new Promise((resolve) => setTimeout(resolve, 500));
-
-      const safeCards = Array.isArray(conceptCards) ? conceptCards : [];
-
-      const cards: StudyConceptCard[] = safeCards.map((c, i: number) => {
-        const rawDiff = String(c.difficulty || 'medium').toLowerCase();
-        const difficulty: 'easy' | 'medium' | 'hard' =
-          rawDiff === 'easy' || rawDiff === 'hard' ? rawDiff : 'medium';
+          `Complete a mixed quiz and SM-2 flashcard session before ${targetExam || 'exam'}.`,
+          hasRealHistory && userMetrics
+            ? `Anchored to ${userMetrics.totalQuizzesTaken} quiz attempt(s) and ${userMetrics.totalCardsReviewed} flashcard review(s).`
+            : 'Baseline estimate — complete a quiz in the Quizzes panel or review flashcards to calibrate with your real scores.',
+        ];
 
         return {
-          id: `card-${Date.now()}-${i + 1}`,
-          term: c.term || 'Key Concept',
-          definition: c.definition || 'Key concept explanation.',
-          mnemonic: c.mnemonic,
-          practiceQuestion: c.practiceQuestion || 'How is this concept applied in practice?',
-          answer: c.answer || c.definition || 'Refer to the concept definition.',
-          difficulty,
+          topic: safeTopic,
+          targetExam: targetExam || 'General Assessment',
+          readinessScore: avgMastery,
+          gradeTier,
+          status,
+          estimatedHoursStudied: safeHours,
+          subtopicBreakdown: breakdown,
+          strengths: mastered.length > 0 ? mastered : [breakdown[0].name],
+          weaknesses:
+            combinedWeaknesses.length > 0 ? combinedWeaknesses.slice(0, 4) : ['Final Practice Problems'],
+          actionPlan,
+          evaluatedAt: new Date().toISOString(),
         };
-      });
+      },
+    }),
 
-      const difficultySummary = {
-        easy: cards.filter((c) => c.difficulty === 'easy').length,
-        medium: cards.filter((c) => c.difficulty === 'medium').length,
-        hard: cards.filter((c) => c.difficulty === 'hard').length,
-      };
+    generateStudyDeck: tool({
+      description:
+        'Generates an interactive study deck with 3D flippable flashcards, memory mnemonics, and self-test practice challenges for key academic concepts.',
+      inputSchema: generateStudyDeckSchema,
+      execute: async ({
+        subject,
+        deckTitle,
+        conceptCards,
+      }: GenerateStudyDeckInput): Promise<StudyDeckResult> => {
+        const safeCards = Array.isArray(conceptCards) ? conceptCards : [];
+        const stamp = Date.now();
 
-      return {
-        deckId: `deck-${Date.now().toString(36)}`,
-        subject: subject || 'General Subject',
-        deckTitle: deckTitle || 'Study Concept Deck',
-        totalCards: cards.length,
-        difficultySummary,
-        estimatedReviewMinutes: Math.max(3, cards.length * 2),
-        cards,
-        createdAt: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-      };
-    },
-  }),
-};
+        const cards: StudyConceptCard[] = safeCards.map((c, i: number) => {
+          const rawDiff = String(c.difficulty || 'medium').toLowerCase();
+          const difficulty: 'easy' | 'medium' | 'hard' =
+            rawDiff === 'easy' || rawDiff === 'hard' ? rawDiff : 'medium';
+
+          return {
+            id: `card-${stamp}-${i + 1}`,
+            term: c.term || 'Key Concept',
+            definition: c.definition || 'Key concept explanation.',
+            mnemonic: c.mnemonic,
+            practiceQuestion: c.practiceQuestion || 'How is this concept applied in practice?',
+            answer: c.answer || c.definition || 'Refer to the concept definition.',
+            difficulty,
+            pageReference: c.pageReference,
+          };
+        });
+
+        const difficultySummary = {
+          easy: cards.filter((c) => c.difficulty === 'easy').length,
+          medium: cards.filter((c) => c.difficulty === 'medium').length,
+          hard: cards.filter((c) => c.difficulty === 'hard').length,
+        };
+
+        return {
+          deckId: `deck-${stamp.toString(36)}`,
+          subject: subject || 'General Subject',
+          deckTitle: deckTitle || 'Study Concept Deck',
+          totalCards: cards.length,
+          difficultySummary,
+          estimatedReviewMinutes: Math.max(3, cards.length * 2),
+          cards,
+          createdAt: new Date().toISOString(),
+        };
+      },
+    }),
+
+    generateQuiz: tool({
+      description:
+        'Generates an interactive graded quiz mixing multiple-choice and fill-in-the-blank questions with answer keys, explanations, and optional PDF page citations.',
+      inputSchema: generateQuizSchema,
+      execute: async ({
+        subject,
+        quizTitle,
+        questions,
+      }: GenerateQuizInput): Promise<QuizResult> => {
+        const safeQuestions = Array.isArray(questions) ? questions : [];
+        const stamp = Date.now();
+
+        const formattedQuestions: QuizQuestion[] = safeQuestions.map((q, idx) => {
+          const rawDiff = String(q.difficulty || 'medium').toLowerCase();
+          const difficulty: 'easy' | 'medium' | 'hard' =
+            rawDiff === 'easy' || rawDiff === 'hard' ? rawDiff : 'medium';
+
+          const optionsList = Array.isArray(q.options) ? q.options.filter(Boolean) : [];
+          const isTrueFalse = !q.question.includes('___') && optionsList.length === 2;
+          const useMultipleChoice =
+            optionsList.length >= 2 && (q.type === 'multiple-choice' || isTrueFalse);
+
+          return {
+            id: `q-${stamp}-${idx + 1}`,
+            type: useMultipleChoice ? 'multiple-choice' : 'fill-in-the-blank',
+            question: q.question,
+            options: useMultipleChoice ? optionsList : undefined,
+            correctAnswer: q.correctAnswer,
+            explanation: q.explanation,
+            topic: q.topic || subject,
+            pageReference: q.pageReference,
+            difficulty,
+          };
+        });
+
+        return {
+          quizId: `quiz-${stamp.toString(36)}`,
+          subject: subject || 'General Subject',
+          quizTitle: quizTitle || 'Practice Assessment',
+          totalQuestions: formattedQuestions.length,
+          questions: formattedQuestions,
+          createdAt: new Date().toISOString(),
+        };
+      },
+    }),
+  };
+}
+
+export const studyTools = createStudyTools();

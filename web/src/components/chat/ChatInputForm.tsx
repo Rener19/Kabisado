@@ -10,6 +10,7 @@ export interface ChatInputFormProps {
   isLoading: boolean;
   onStop?: () => void;
   placeholder?: string;
+  inputRef?: React.RefObject<HTMLInputElement | null>;
 }
 
 export function ChatInputForm({
@@ -18,9 +19,11 @@ export function ChatInputForm({
   onSubmit,
   isLoading,
   onStop,
-  placeholder = 'Ask a question or evaluate study readiness...',
+  placeholder = 'Ask a question or evaluate study readiness…',
+  inputRef: externalRef,
 }: ChatInputFormProps) {
-  const inputRef = useRef<HTMLInputElement>(null);
+  const internalRef = useRef<HTMLInputElement>(null);
+  const inputRef = externalRef ?? internalRef;
 
   const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -40,6 +43,8 @@ export function ChatInputForm({
     >
       <input
         ref={inputRef}
+        name="message"
+        autoComplete="off"
         aria-label="Chat message input"
         className="flex-1 bg-transparent px-4 py-2.5 outline-none text-foreground placeholder:text-muted-foreground text-base md:text-sm min-w-0"
         value={input}
@@ -51,19 +56,19 @@ export function ChatInputForm({
         <button
           type="button"
           onClick={onStop}
-          className="flex items-center justify-center w-10 h-10 rounded-lg bg-destructive text-destructive-foreground hover:bg-destructive/90 transition-colors flex-shrink-0 cursor-pointer"
+          className="flex items-center justify-center w-11 h-11 rounded-lg bg-destructive text-destructive-foreground hover:bg-destructive/90 transition-colors flex-shrink-0 cursor-pointer"
           aria-label="Stop generation"
         >
-          <Square size={16} className="fill-current" />
+          <Square size={16} className="fill-current" aria-hidden="true" />
         </button>
       ) : (
         <button
           type="submit"
           disabled={!input.trim()}
-          className="flex items-center justify-center w-10 h-10 rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 transition-colors disabled:opacity-40 disabled:cursor-not-allowed flex-shrink-0 cursor-pointer"
+          className="flex items-center justify-center w-11 h-11 rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 transition-colors disabled:opacity-40 disabled:cursor-not-allowed flex-shrink-0 cursor-pointer"
           aria-label="Send message"
         >
-          <Send size={16} />
+          <Send size={16} aria-hidden="true" />
         </button>
       )}
     </form>

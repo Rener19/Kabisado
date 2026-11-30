@@ -68,6 +68,7 @@ jobs:
       - name: Build Next.js app
         run: npm run build
         env:
+          GOOGLE_GENERATIVE_AI_API_KEY: "mock-gemini-key-for-ci"
           NEXT_PUBLIC_GEMINI_API_KEY: "mock-gemini-key-for-ci"
 
       - name: Run Playwright E2E tests

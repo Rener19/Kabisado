@@ -5,6 +5,7 @@ import remarkGfm from 'remark-gfm';
 import { motion, AnimatePresence } from 'framer-motion';
 import { User, Sparkles } from 'lucide-react';
 import { ToolPartRenderer, type ToolPart } from './tools/ToolPartRenderer';
+import type { QuizResult, StudyDeckResult } from '@/lib/study-tools';
 
 interface MessageTextPart {
   type?: 'text' | string;
@@ -17,9 +18,10 @@ type ChatPart = MessageTextPart & ToolPart;
 interface ChatMessageProps {
   message: UIMessage;
   isLatest: boolean;
+  onOpenInPanel?: (tab: 'flashcards' | 'quizzes', data: StudyDeckResult | QuizResult) => void;
 }
 
-export const ChatMessage = React.memo(function ChatMessage({ message, isLatest }: ChatMessageProps) {
+export const ChatMessage = React.memo(function ChatMessage({ message, isLatest, onOpenInPanel }: ChatMessageProps) {
   const isUser = message.role === 'user';
   
   const rawMessage = message as { parts?: ChatPart[]; content?: unknown };
@@ -57,7 +59,7 @@ export const ChatMessage = React.memo(function ChatMessage({ message, isLatest }
         <div className={`flex-shrink-0 w-8 h-8 rounded-full flex items-center justify-center ${
           isUser ? 'bg-primary text-primary-foreground' : 'bg-emerald-900 text-emerald-100'
         }`}>
-          {isUser ? <User size={16} /> : <Sparkles size={16} />}
+          {isUser ? <User size={16} aria-hidden="true" /> : <Sparkles size={16} aria-hidden="true" />}
         </div>
 
         {/* Message Bubble & Content Area */}
@@ -114,7 +116,7 @@ export const ChatMessage = React.memo(function ChatMessage({ message, isLatest }
                           key={`${message.id}-text-${idx}`}
                           className={`inline-block px-4 py-3 rounded-2xl ${
                             isUser
-                              ? 'bg-primary text-primary-foreground rounded-tr-sm float-right'
+                              ? 'bg-primary text-primary-foreground rounded-tr-sm'
                               : 'bg-card border border-border text-card-foreground rounded-tl-sm shadow-sm'
                           }`}
                         >
@@ -158,7 +160,13 @@ export const ChatMessage = React.memo(function ChatMessage({ message, isLatest }
                       Boolean(part.toolCallId);
 
                     if (isToolPart) {
-                      return <ToolPartRenderer key={`${message.id}-tool-${part.toolCallId || idx}`} part={part} />;
+                      return (
+                        <ToolPartRenderer
+                          key={`${message.id}-tool-${part.toolCallId || idx}`}
+                          part={part}
+                          onOpenInPanel={onOpenInPanel}
+                        />
+                      );
                     }
 
                     return null;

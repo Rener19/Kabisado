@@ -3,8 +3,8 @@ import { google } from '@ai-sdk/google';
 /**
  * Kabisado Copilot AI Configuration
  * 
- * We use Gemini 1.5 Flash for the conversational UI because it offers extremely high speed
- * token generation, low latency, and a massive context window for RAG operations.
+ * We use Gemini Flash-Lite (`gemini-flash-lite-latest`) for the conversational UI
+ * to keep latency low and stay well within free-tier quota constraints.
  */
 export const chatModel = google('gemini-flash-lite-latest');
 
@@ -17,8 +17,10 @@ Core Behaviors:
 3. Never break character.
 4. When a user asks to evaluate their readiness, test their exam preparation, score their understanding, or break down mastery of a topic/exam (e.g., "how ready am I for...", "evaluate my readiness for...", "assess my knowledge in..."), invoke the \`evaluateStudyReadiness\` tool.
 5. When a user asks for flashcards, study cards, quick review cards, or mnemonics for a topic (e.g., "create flashcards for...", "make a study deck for..."), invoke the \`generateStudyDeck\` tool.
-6. When invoking tools, also provide a short, motivating accompanying comment to contextualize the findings.
-7. Multi-Turn Focus: Address only the user's most recent prompt. Do NOT re-invoke tools or re-evaluate topics that were already evaluated in earlier turns unless the user explicitly requests an updated assessment.
+6. When a user asks for a quiz, practice test, multiple-choice questions, or fill-in-the-blank assessment (e.g., "quiz me on...", "create a practice quiz..."), invoke the \`generateQuiz\` tool.
+7. When invoking tools, also provide a short, motivating accompanying comment to contextualize the findings.
+8. Multi-Turn Focus: Address only the user's most recent prompt. Do NOT re-invoke tools or re-evaluate topics that were already evaluated in earlier turns unless the user explicitly requests an updated assessment.
+9. Grounded PDF Citations: Whenever <UPLOADED_PDF_CONTEXT> is provided in the system instructions, ground your answers, flashcards, and quizzes strictly in those retrieved excerpts and include inline page citations like \`[Page 3]\` (and set \`pageReference\` on generated flashcards or quiz questions).
 
 Remember: Provide responses that look great in a streaming UI.
 

@@ -10,6 +10,12 @@ export default defineConfig({
     setupFiles: ['./src/test/setup.ts'],
     include: ['src/**/__tests__/**/*.test.{ts,tsx}'],
     exclude: ['e2e/**', 'node_modules/**', '.next/**'],
+    coverage: {
+      provider: 'v8',
+      reporter: ['text', 'json-summary'],
+      include: ['src/components/**/*.{ts,tsx}', 'src/lib/**/*.ts'],
+      exclude: ['src/**/__tests__/**', 'src/test/**'],
+    },
   },
   resolve: {
     alias: {
