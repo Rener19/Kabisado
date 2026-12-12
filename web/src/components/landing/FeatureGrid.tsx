@@ -139,7 +139,7 @@ export function FeatureGrid() {
                 </div>
                 <div className="flex items-center justify-between">
                   <span className="font-semibold text-foreground">Design Principles</span>
-                  <span className="font-mono font-bold text-amber-600 dark:text-amber-400 tabular-nums">65% Focus</span>
+                  <span className="font-mono font-bold text-amber-800 dark:text-amber-300 tabular-nums">65% Focus</span>
                 </div>
               </div>
 

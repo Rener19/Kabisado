@@ -35,6 +35,9 @@ jobs:
       - name: Typecheck TypeScript
         run: npx tsc --noEmit
 
+      - name: Lint with ESLint
+        run: npm run lint
+
       - name: Run Vitest component tests
         run: npm run test
         env:

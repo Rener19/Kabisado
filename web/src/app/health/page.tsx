@@ -63,13 +63,13 @@ export default async function HealthPage() {
             </div>
             <div className="flex flex-wrap justify-between gap-2 border-b border-border pb-2">
               <dt className="font-medium text-foreground">API Connectivity</dt>
-              <dd className={apiConnected ? 'text-primary font-semibold' : 'text-amber-600 dark:text-amber-400 font-semibold'}>
+              <dd className={apiConnected ? 'text-primary font-semibold' : 'text-amber-800 dark:text-amber-300 font-semibold'}>
                 {apiConnected ? 'Connected' : 'Degraded'}
               </dd>
             </div>
             <div className="flex flex-wrap justify-between gap-2 border-b border-border pb-2">
               <dt className="font-medium text-foreground">AI Provider Config</dt>
-              <dd className={hasGeminiKey ? 'text-primary font-semibold' : 'text-amber-600 dark:text-amber-400 font-semibold'}>
+              <dd className={hasGeminiKey ? 'text-primary font-semibold' : 'text-amber-800 dark:text-amber-300 font-semibold'}>
                 {hasGeminiKey ? 'Configured' : 'Missing API Key'}
               </dd>
             </div>

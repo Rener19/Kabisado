@@ -45,7 +45,7 @@ export function Hero() {
               <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-emerald-500/10 border border-emerald-500/25 text-emerald-800 dark:text-emerald-300 font-medium">
                 <FileText className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                 <span>CS-412-HCI.pdf</span>
-                <span className="font-mono text-[11px] opacity-80 tabular-nums">• 103 pages</span>
+                <span className="font-mono text-[11px] tabular-nums">• 103 pages</span>
               </div>
             </div>
 

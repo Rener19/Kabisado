@@ -1,7 +1,7 @@
 # Kabisado Copilot
 
-> **Live Deployment (Vercel):** `<INSERT_YOUR_FE11_VERCEL_URL>` *(Deployed from `web/` on `main`)*  
-> **Repository:** `<INSERT_YOUR_GITHUB_REPO_URL>`
+> **Live Deployment (Vercel):** [https://kabisado.vercel.app/](https://kabisado.vercel.app/) *(Deployed from `web/` on `main`)*  
+> **Repository:** [https://github.com/Rener19/Kabisado](https://github.com/Rener19/Kabisado)
 
 ---
 
@@ -20,7 +20,8 @@ Students spend hours passively re-reading dense lecture PDFs without knowing whi
 ### Run Locally
 ```bash
 # 1. Clone and enter the Next.js application directory
-cd web
+git clone https://github.com/Rener19/Kabisado.git
+cd Kabisado/web
 
 # 2. Configure your Gemini API key
 echo "GOOGLE_GENERATIVE_AI_API_KEY=your_gemini_api_key_here" > .env.local
@@ -79,21 +80,44 @@ npm run test:e2e       # Playwright Chromium end-to-end test
 ### Verified Results
 - **TypeScript (`tsc --noEmit`):** 0 errors
 - **ESLint (`npm run lint`):** 0 errors, 0 warnings
-- **Vitest + RTL (`npm run test:coverage`):** **11 test files / 39 tests passing** (including `OfflineBanner.test.tsx`)
-  - **Overall Coverage:** **51.5% Statements / 53.03% Lines** (meets ≥50% bar)
-  - Key module coverage: `InteractiveQuiz.tsx` (96.0%), `ChatMessage.tsx` (90.5%), `sm2.ts` (90.3%), `ChatErrorBanner.tsx` (90.0%), `pdf-rag.ts` (90.0%), `ChatInputForm.tsx` (83.3%), `StudyReadinessScorecard.tsx` (82.1%), `PdfUploader.tsx` (80.6%), `InteractiveStudyDeck.tsx` (77.4%), `StatefulButton.tsx` (75.5%)
+- **Vitest + RTL (`npm run test:coverage`):** **13 test files / 42 tests passing**
+  - **Overall Coverage:** **55.89% Statements / 57.33% Lines / 53.84% Functions** (exceeds ≥50% bar)
+  - Key module coverage: `InteractiveQuiz.tsx` (96.0%), `ChatMessage.tsx` (90.47%), `sm2.ts` (90.32%), `pdf-rag.ts` (89.95%), `OfflineBanner.tsx` (86.66%), `ChatInputForm.tsx` (83.33%), `ChatErrorBanner.tsx` (82.35%), `StudyReadinessScorecard.tsx` (82.14%), `PdfUploader.tsx` (80.55%), `InteractiveStudyDeck.tsx` (80.24%), `StudySidePanel.tsx` (75.8%), `StatefulButton.tsx` (75.47%)
+
+```text
+Test Files  13 passed (13)
+     Tests  42 passed (42)
+
+File               | % Stmts | % Branch | % Funcs | % Lines
+-------------------|---------|----------|---------|--------
+All files          |   55.89 |    49.85 |   53.84 |   57.33
+```
+
 - **Playwright E2E (`npm run test:e2e`):** 2 specs passed on Desktop Chromium (chat flow with mocked SSE stream, split-panel tab switching, and `"Practice Weak Topics in Chat"` dispatch).
-- **CI Pipeline (`.github/workflows/ci.yml`):** Automatically runs typecheck, Vitest, Next.js build, and Playwright Chromium on every push and pull request to `main`, blocking merges on failure.
+- **CI Pipeline (`.github/workflows/ci.yml`):** Automatically runs `tsc --noEmit`, `eslint`, Vitest, Next.js build, and Playwright Chromium on every push and pull request to `main`, blocking merges on failure.
 
 ---
 
 ## Performance & Accessibility Audit (WCAG 2.1 AA)
 
-Key improvements made during the frontend & design audit (`web-design-guidelines`):
-- **Concrete Audit Fix #1 — Eliminated Nested Interactive Elements & Restored Contrast Tokens:** Defined missing `--primary-foreground`, `--secondary-foreground`, and `--muted-foreground` CSS variables in `globals.css` (fixing invisible skeletons and low-contrast buttons in light mode), removed a global `* { transition: all }` rule causing layout thrash, and refactored `InteractiveStudyDeck.tsx` so the card-flip `<button>` and `Mark as Kabisado` `<button>` are siblings rather than nested interactive controls.
-- **Mobile & Keyboard Hardening:** Fixed an invisible mobile hamburger icon in `Header.tsx`, upgraded icon/send buttons to 44px touch targets, added `focus-visible` outlines, wrapped decorative SVGs with `aria-hidden="true"`, added `tabular-nums` to scores/counters, and guarded `prefers-reduced-motion` across all Framer Motion transitions.
+### Lighthouse Audit Scores (Production Build)
+| Route & Device | Performance | Accessibility | Best Practices | SEO |
+| :--- | :---: | :---: | :---: | :---: |
+| **`/` (Mobile)** | **100** | **100** | **100** | **100** |
+| **`/` (Desktop)** | **100** | **100** | **100** | **100** |
+| **`/chat` (Desktop)** | **100** | **100** | **100** | **100** |
+| **`/chat` (Mobile)** | **83** | **100** | **100** | **100** |
 
-*(To capture your local Lighthouse report before submission, run `npm run build && npm run start` and run Chrome DevTools Lighthouse on Mobile & Desktop against `http://localhost:3000`.)*
+### axe-core WCAG 2.1 AA Audit (`wcag2a`, `wcag2aa`, `wcag21a`, `wcag21aa`)
+- **`/` (Light & Dark):** 22 rules passed, **0 violations**
+- **`/chat` (Light & Dark):** 26 rules passed, **0 violations**
+- **`/buttons` (Light & Dark):** 27 rules passed, **0 violations**
+- **`/health` (Light & Dark):** 22 rules passed, **0 violations**
+
+### Concrete Improvements Made From Audit Findings
+1. **Concrete Audit Fix #1 — Eliminated Nested Interactive Elements & Restored Contrast Tokens:** Defined missing `--primary-foreground`, `--secondary-foreground`, and `--muted-foreground` CSS variables in `globals.css` (fixing invisible skeletons and low-contrast buttons in light mode), removed a global `* { transition: all }` rule causing layout thrash, and refactored `InteractiveStudyDeck.tsx` so the card-flip `<button>` and `Mark as Kabisado` `<button>` are siblings rather than nested interactive controls.
+2. **Concrete Audit Fix #2 — Light & Dark WCAG AA Color-Contrast Hardening:** Initial live `axe-core` and Lighthouse runs flagged `--primary: #16A34A` in light mode (`3.29:1` on white buttons and `2.95:1` on tinted badges) and `#22C55E` in dark mode (`4.26:1` on `#064E3B` cards), capping Lighthouse Accessibility at `96`. Updating `--primary` to `#166534` (light, `7.13:1` on `#FFFFFF`) and `#4ADE80` (dark, `>5.0:1` on `#064E3B`), replacing `text-amber-600` with `text-amber-800`, and removing `opacity-80` from pill counters eliminated every `axe-core` violation across all 4 routes in both themes and raised Lighthouse Accessibility to **100**.
+3. **Mobile & Keyboard Hardening:** Fixed an invisible mobile hamburger icon in `Header.tsx`, upgraded interactive buttons to ≥44px touch targets, added `focus-visible` outlines with `scroll-padding-top`, wrapped decorative SVGs with `aria-hidden="true"`, added `tabular-nums` to scores/counters, and guarded `prefers-reduced-motion` across all Framer Motion transitions.
 
 ---
 
@@ -107,10 +131,15 @@ Key improvements made during the frontend & design audit (`web-design-guidelines
 - [x] `/health` service diagnostics route deployed (`force-dynamic` with 4s timeout fallback)
 - [x] Route error boundaries (`app/error.tsx`, `app/chat/error.tsx`) and chat retry banner verified
 
+**Sign-off:** Verified live production deployment (`https://kabisado.vercel.app/`) and `/health` (`System Health: Normal`, `AI Provider Config: Configured`) on **2026-12-12**.
+
 ### Fail-Safe Error Handling
 - **Chat Stream Failure / 429 / Abort:** `ChatErrorBanner` announces errors via `role="alert"`, parses structured JSON errors, and offers a debounced one-click retry (`regenerate()`) scoped to the failed turn.
 - **Malformed Input / Oversized Requests:** `/api/chat` validates requests with Zod (max 50 messages) returning HTTP `400`; `/api/parse-pdf` validates `.pdf` MIME/extension, 10 MB limit, and scanned/empty PDFs (HTTP `422`).
-- **Route Crashes & Safari Storage:** `app/error.tsx` and `app/chat/error.tsx` allow session recovery; all `localStorage` calls sit inside `try/catch`.
+- **Offline Review & Validation States:** `OfflineBanner` announces connectivity loss via `role="status"` while keeping locally saved SM-2 flashcards and quizzes usable, and `PdfUploader` rejects invalid non-PDF files cleanly inline via `role="alert"`.
+- **Route Crashes & Safari Storage:** `app/error.tsx` and `app/chat/error.tsx` allow session recovery; all `localStorage` and IndexedDB operations sit inside defensive `try/catch` guards.
+
+![Fail-safe offline status banner and invalid PDF validation alert in Kabisado Chat](docs/evidence/error-states-offline-pdf.png)
 
 ### Monitoring & Rollback Plan
 - **Health Monitoring:** Poll `/health` (returns live API probe status and degraded indicator without crashing).

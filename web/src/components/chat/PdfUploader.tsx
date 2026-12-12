@@ -104,7 +104,7 @@ export function PdfUploader({
             <span className="truncate max-w-[180px] sm:max-w-xs font-semibold">
               {activeDocument.filename}
             </span>
-            <span className="text-[11px] opacity-80 tabular-nums flex-shrink-0">
+            <span className="text-[11px] tabular-nums flex-shrink-0">
               • {activeDocument.pageCount} {activeDocument.pageCount === 1 ? 'page' : 'pages'}
               {chapterCount > 0 ? ` • ${chapterCount} chapters` : ''} ({activeDocument.chunks.length} chunks)
             </span>
