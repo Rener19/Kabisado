@@ -76,7 +76,7 @@ export interface RealStudyMetrics {
   recentWeakTopics: string[];
 }
 
-function sanitizePageReference(val: number | null | undefined): number | undefined {
+function sanitizePageReference(val: number | undefined): number | undefined {
   if (typeof val !== 'number' || !Number.isFinite(val)) return undefined;
   const rounded = Math.round(val);
   return rounded >= 1 ? rounded : undefined;
@@ -93,11 +93,11 @@ const evaluateStudyReadinessSchema = z.object({
     .describe('1 to 10 specific subtopics or modules under this subject to analyze'),
   targetExam: z
     .string()
-    .nullish()
+    .optional()
     .describe('Target exam or evaluation type (e.g. Midterm Exam, Finals, Licensure Exam, AP Exam)'),
   estimatedHoursStudied: z
     .number()
-    .nullish()
+    .optional()
     .describe('Estimated total hours the user has studied so far'),
 });
 
@@ -106,38 +106,33 @@ type EvaluateStudyReadinessInput = z.infer<typeof evaluateStudyReadinessSchema>;
 export const generateStudyDeckSchema = z.object({
   subject: z
     .string()
-    .nullish()
-    .default('General Subject')
+    .optional()
     .describe('The academic domain or course name (e.g. Biochemistry, Data Structures, European History)'),
   deckTitle: z
     .string()
-    .nullish()
-    .default('Study Concept Deck')
+    .optional()
     .describe('A concise descriptive title for this flashcard study deck'),
   conceptCards: z
     .array(
       z.object({
         term: z.string().describe('The key term, concept name, or core formula'),
         definition: z.string().describe('Crisp and accurate explanation in 1-2 sentences'),
-        mnemonic: z.string().nullish().describe('A memorable mnemonic hook, acronym, or visual analogy'),
+        mnemonic: z.string().optional().describe('A memorable mnemonic hook, acronym, or visual analogy'),
         practiceQuestion: z
           .string()
-          .nullish()
-          .default('What is the core takeaway or application of this concept?')
+          .optional()
           .describe('A quick test question challenging recall of this concept'),
         answer: z
           .string()
-          .nullish()
-          .default('Refer to the definition and key points on the card.')
+          .optional()
           .describe('The direct answer to the practice question'),
         difficulty: z
-          .string()
-          .nullish()
-          .default('medium')
-          .describe('Relative concept difficulty level: easy, medium, or hard'),
+          .enum(['easy', 'medium', 'hard'])
+          .optional()
+          .describe('Relative concept difficulty level'),
         pageReference: z
           .number()
-          .nullish()
+          .optional()
           .describe('Optional PDF page number where this concept appears'),
       })
     )
@@ -151,48 +146,43 @@ type GenerateStudyDeckInput = z.infer<typeof generateStudyDeckSchema>;
 export const generateQuizSchema = z.object({
   subject: z
     .string()
-    .nullish()
-    .default('General Subject')
+    .optional()
     .describe('The academic subject or course name'),
   quizTitle: z
     .string()
-    .nullish()
-    .default('Practice Assessment')
+    .optional()
     .describe('Concise descriptive title for this assessment'),
   questions: z
     .array(
       z.object({
-        type: z
-          .string()
-          .nullish()
-          .default('multiple-choice')
-          .describe('Use "multiple-choice" or "fill-in-the-blank".'),
-        question: z.string().describe('Clear question prompt (use ___ for blanks in fill-in-the-blank)'),
+        format: z
+          .enum(['mcq', 'blank'])
+          .optional()
+          .describe('Use mcq for multiple choice or True/False, blank for fill-in-the-blank'),
+        question: z.string().describe('Clear question prompt; use ___ for blanks in fill-in-the-blank'),
         options: z
           .array(z.string())
-          .nullish()
-          .describe('Choices for multiple-choice questions; omit for fill-in-the-blank'),
+          .optional()
+          .describe('Choices for mcq questions; omit for blank'),
         correctAnswer: z
-          .union([z.string(), z.number(), z.boolean()])
-          .describe('Exact expected answer text (matching one of options if multiple-choice)'),
+          .string()
+          .describe('Exact expected answer text matching one of options if mcq'),
         explanation: z
           .string()
-          .nullish()
-          .default('Review the cited course section for details.')
+          .optional()
           .describe('Brief explanation of why the answer is correct'),
         topic: z
           .string()
-          .nullish()
+          .optional()
           .describe('Subtopic tested by this question'),
         pageReference: z
           .number()
-          .nullish()
+          .optional()
           .describe('Optional PDF page number supporting this question'),
         difficulty: z
-          .string()
-          .nullish()
-          .default('medium')
-          .describe('Difficulty level: easy, medium, or hard'),
+          .enum(['easy', 'medium', 'hard'])
+          .optional()
+          .describe('Difficulty level'),
       })
     )
     .min(1)
@@ -408,39 +398,48 @@ export function createStudyTools(userMetrics?: RealStudyMetrics) {
         const resolvedSubject = subject || 'General Subject';
         const stamp = Date.now();
 
-        const formattedQuestions: QuizQuestion[] = safeQuestions.map((q, idx) => {
-          const rawDiff = String(q.difficulty || 'medium').toLowerCase();
-          const difficulty: 'easy' | 'medium' | 'hard' =
-            rawDiff === 'easy' || rawDiff === 'hard' ? rawDiff : 'medium';
+        const formattedQuestions: QuizQuestion[] = safeQuestions
+          .filter(
+            (q) =>
+              q &&
+              typeof q.question === 'string' &&
+              q.question.trim().length > 0 &&
+              typeof q.correctAnswer === 'string' &&
+              q.correctAnswer.trim().length > 0
+          )
+          .map((q, idx) => {
+            const rawDiff = String(q.difficulty || 'medium').toLowerCase();
+            const difficulty: 'easy' | 'medium' | 'hard' =
+              rawDiff === 'easy' || rawDiff === 'hard' ? rawDiff : 'medium';
 
-          const rawType = String(q.type || '').toLowerCase();
-          const isExplicitBlank =
-            rawType.includes('fill') || rawType.includes('blank') || rawType.includes('short');
+            const rawFormat = String(q.format || '').toLowerCase();
+            const isExplicitBlank =
+              rawFormat === 'blank' || rawFormat.includes('fill') || rawFormat.includes('blank');
 
-          const optionsList = Array.isArray(q.options)
-            ? q.options.map((opt) => String(opt).trim()).filter(Boolean)
-            : [];
-          const isTrueFalse = !q.question.includes('___') && optionsList.length === 2;
-          const useMultipleChoice =
-            optionsList.length >= 2 && (!isExplicitBlank || isTrueFalse);
+            const optionsList = Array.isArray(q.options)
+              ? q.options.map((opt) => String(opt).trim()).filter(Boolean)
+              : [];
+            const isTrueFalse = !q.question.includes('___') && optionsList.length === 2;
+            const useMultipleChoice =
+              optionsList.length >= 2 && (!isExplicitBlank || isTrueFalse);
 
-          const rawAnswer = String(q.correctAnswer ?? '').trim();
-          const matchedOption = useMultipleChoice
-            ? optionsList.find((opt) => opt.toLowerCase() === rawAnswer.toLowerCase())
-            : undefined;
+            const rawAnswer = String(q.correctAnswer ?? '').trim();
+            const matchedOption = useMultipleChoice
+              ? optionsList.find((opt) => opt.toLowerCase() === rawAnswer.toLowerCase())
+              : undefined;
 
-          return {
-            id: `q-${stamp}-${idx + 1}`,
-            type: useMultipleChoice ? 'multiple-choice' : 'fill-in-the-blank',
-            question: q.question,
-            options: useMultipleChoice ? optionsList : undefined,
-            correctAnswer: matchedOption ?? rawAnswer,
-            explanation: q.explanation || 'Review the cited course section for details.',
-            topic: q.topic || resolvedSubject,
-            pageReference: sanitizePageReference(q.pageReference),
-            difficulty,
-          };
-        });
+            return {
+              id: `q-${stamp}-${idx + 1}`,
+              type: useMultipleChoice ? 'multiple-choice' : 'fill-in-the-blank',
+              question: q.question,
+              options: useMultipleChoice ? optionsList : undefined,
+              correctAnswer: matchedOption ?? rawAnswer,
+              explanation: q.explanation || 'Review the cited course section for details.',
+              topic: q.topic || resolvedSubject,
+              pageReference: sanitizePageReference(q.pageReference),
+              difficulty,
+            };
+          });
 
         return {
           quizId: `quiz-${stamp.toString(36)}`,

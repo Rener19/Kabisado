@@ -122,18 +122,37 @@ export async function POST(req: Request) {
 
     const messages = parsed.data.messages as unknown as UIMessage[];
 
-    // Normalize messages so any legacy format with content strings is compatible with UIMessage parts
-    const normalizedMessages: UIMessage[] = messages.map((msg) => {
-      const parts = msg.parts;
-      if ((!parts || parts.length === 0) && (msg as { content?: unknown }).content) {
-        const raw = (msg as { content?: unknown }).content;
-        return {
-          ...msg,
-          parts: [{ type: 'text', text: typeof raw === 'string' ? raw : JSON.stringify(raw) }],
-        } as UIMessage;
-      }
-      return msg;
-    });
+    // Normalize legacy messages and strip incomplete/failed tool parts so prior errors don't poison retries
+    const normalizedMessages: UIMessage[] = messages
+      .map((msg) => {
+        const parts = msg.parts as Array<{ type?: string; state?: string; toolCallId?: string }> | undefined;
+        if ((!parts || parts.length === 0) && (msg as { content?: unknown }).content) {
+          const raw = (msg as { content?: unknown }).content;
+          return {
+            ...msg,
+            parts: [{ type: 'text', text: typeof raw === 'string' ? raw : JSON.stringify(raw) }],
+          } as UIMessage;
+        }
+        if (Array.isArray(parts) && msg.role === 'assistant') {
+          const filteredParts = parts.filter((part) => {
+            const isToolPart =
+              (typeof part.type === 'string' &&
+                (part.type.startsWith('tool-') || part.type === 'dynamic-tool')) ||
+              Boolean(part.toolCallId);
+            if (!isToolPart) return true;
+            return part.state !== 'output-error' && part.state !== 'input-streaming';
+          });
+          return {
+            ...msg,
+            parts: filteredParts,
+          } as UIMessage;
+        }
+        return msg;
+      })
+      .filter((msg) => {
+        if (msg.role !== 'assistant') return true;
+        return Array.isArray(msg.parts) && msg.parts.length > 0;
+      });
 
     // Inject PDF RAG context (accept pre-retrieved client chunks or run server-side fallback)
     let effectiveSystemPrompt = systemPrompt;
@@ -164,17 +183,28 @@ export async function POST(req: Request) {
       system: effectiveSystemPrompt,
       messages: modelMessages,
       tools: activeTools,
-      temperature: 0.7,
+      temperature: 0.5,
       abortSignal: req.signal,
     });
 
     return result.toUIMessageStreamResponse({
       onError: (err) => {
         console.error('Chat Stream Error:', err);
-        if (isProduction) {
-          return 'An unexpected error occurred while generating your response. Please try again.';
+        const raw = err instanceof Error ? err.message : String(err);
+        if (!isProduction) {
+          return raw;
         }
-        return err instanceof Error ? err.message : String(err);
+        const lower = raw.toLowerCase();
+        if (lower.includes('high demand') || lower.includes('503') || lower.includes('overloaded')) {
+          return 'Gemini is experiencing a temporary spike in demand. Wait a few seconds and try again.';
+        }
+        if (lower.includes('429') || lower.includes('rate limit') || lower.includes('quota') || lower.includes('resource_exhausted')) {
+          return 'The AI service is temporarily rate-limited. Wait a few seconds and try again.';
+        }
+        if (lower.includes('ai_invalidtoolinputerror') || lower.includes('type validation failed') || lower.includes('too_big') || lower.includes('too_small')) {
+          return 'Kabisado had trouble formatting that study activity. Please try again or ask for fewer items.';
+        }
+        return 'An unexpected error occurred while generating your response. Please try again.';
       },
     });
   } catch (error) {

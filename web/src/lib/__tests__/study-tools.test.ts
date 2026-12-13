@@ -2,13 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { generateQuizSchema, studyTools, type QuizResult } from '../study-tools';
 
 describe('studyTools schema normalization', () => {
-  it('accepts variant True/False type strings and aligns option casing', async () => {
+  it('maps format "mcq" onto "multiple-choice" and aligns option casing', async () => {
     const rawInput = {
       subject: 'HCI',
       quizTitle: 'HCI Fundamentals',
       questions: [
         {
-          type: 'multiple-choice(True/False)',
+          format: 'mcq',
           question: 'True or False: Computers have free will.',
           options: ['True', 'False'],
           correctAnswer: 'false',
@@ -36,23 +36,19 @@ describe('studyTools schema normalization', () => {
     expect(result.questions[0].pageReference).toBe(4);
   });
 
-  it('handles null options, non-positive pageReference, and missing optional fields cleanly', async () => {
+  it('handles blank format, non-positive pageReference, and omitted optional fields cleanly', async () => {
     const rawInput = {
       subject: 'HCI',
       quizTitle: 'Chapter Review',
       questions: [
         {
-          type: 'fill-in-the-blank',
+          format: 'blank',
           question: 'HCI stands for ___.',
-          options: null,
           correctAnswer: 'Human Computer Interaction',
-          explanation: null,
-          topic: null,
           pageReference: 0,
-          difficulty: null,
         },
         {
-          type: 'multiple-choice',
+          format: 'mcq',
           question: 'Which principle communicates how to use a control?',
           correctAnswer: 'Affordance',
           explanation: 'Affordance signals possible interactions.',
